@@ -11,9 +11,14 @@ Partyspiel für 2 bis 6 Gruppen, angelehnt an Activity: Die Gruppen schreiben di
 
 Jede Gruppe spielt in jeder Kategorie jeden Punktwert genau einmal. Zufällig sind Reihenfolge und Herkunft der Karten.
 
+## Begriffe vom Papier, Zeichnen mit dem Stift
+
+- **Foto:** Als Artifact auf claude.ai geöffnet, liest das Spiel Begriffe aus einem Foto des Zettels. Das Foto wird dafür an Claude gesendet. In der selbst gehosteten Fassung gibt es diese Funktion nicht; dort hilft „Text scannen“ von iPadOS im jeweiligen Feld.
+- **Apple Pencil:** Die Strichbreite folgt dem Druck. Sobald der Stift benutzt wird, zeichnen Finger und Handballen nicht mehr mit („Finger erlauben“ hebt das auf).
+
 ## Auf dem iPhone oder iPad installieren
 
-Das Spiel ist eine Web-App und muss über eine https-Adresse erreichbar sein, zum Beispiel GitHub Pages. Dann in Safari öffnen, **Teilen** → **Zum Home-Bildschirm**. Danach startet es im Vollbild und läuft offline. Alle Eingaben bleiben auf dem Gerät.
+Das Spiel ist eine Web-App und muss über eine https-Adresse erreichbar sein, zum Beispiel GitHub Pages. Dann in Safari öffnen, **Teilen** → **Zum Home-Bildschirm**. Danach startet es im Vollbild und läuft offline. Alle Eingaben bleiben dort auf dem Gerät.
 
 ## Technik
 

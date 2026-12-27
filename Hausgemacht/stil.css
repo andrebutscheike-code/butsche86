@@ -64,6 +64,14 @@ svg{display:block}
 .zettel.fehlt{box-shadow:0 0 0 4px #ffc629}
 .block .link{justify-self:start;color:#fff;text-align:left}
 
+.zettel.unsicher{outline:4px solid #ffc629}
+.foto{display:grid;gap:10px;background:var(--papier);border-radius:20px;padding:16px}
+.fotoknopf{position:relative;display:grid;place-items:center;min-height:48px;border:2px solid currentColor;border-radius:14px;padding:8px 16px;font-weight:700;cursor:pointer;overflow:hidden}
+.fotoknopf input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.fotoknopf:focus-within{outline:3px solid #ffc629;outline-offset:2px}.fotoknopf.aus{opacity:.5}
+.block header .fotoknopf{margin-inline-start:auto}
+#fotostand{font-weight:600}#fotostand:empty{display:none}
+
 /* Zug */
 .dran{display:grid;gap:8px;justify-items:center;text-align:center;margin-block:auto}
 .dran svg{height:min(27vh,220px);width:auto}

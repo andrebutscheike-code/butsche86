@@ -20,6 +20,19 @@ test('Fehlende Begriffe', () => {
   assert.deepEqual(L.fehlende(g, 5), [{ kat: 'zeichnen', s: 2 }]);
   assert.equal(L.fehlende(g, 6).length, 4);
 });
+test('Fotobegriffe einsortieren', () => {
+  const g = { begriffe: { pantomime: ['alt'], zeichnen: [], beschreiben: [] } };
+  const r = L.einsortieren(g, 3, [
+    { kategorie: 'pantomime', punkte: 1, text: 'neu' }, { kategorie: 'zeichnen', punkte: null, text: ' A  B ' },
+    { kategorie: 'zeichnen', punkte: 1, text: 'eins', unsicher: true }, { kategorie: null, punkte: 2, text: 'wohin' },
+    { kategorie: 'zeichnen', punkte: 9, text: 'c' }, { kategorie: 'zeichnen', punkte: 3, text: 'd' }, null, { text: '' }]);
+  assert.deepEqual(g.begriffe, { pantomime: ['alt', 'neu'], zeichnen: ['eins', 'A B', 'd'], beschreiben: [] });
+  assert.deepEqual(r.uebrig, ['wohin', 'c']);
+  assert.equal(r.neu.filter(n => n.unsicher).length, 1);
+  L.einsortieren(g, 3, [{ kategorie: null, text: 'x' }], 'beschreiben');
+  assert.equal(g.begriffe.beschreiben[0], 'x');
+  assert.deepEqual(L.einsortieren(g, 3, 'kaputt').neu, []);
+});
 test('Punktestand und Gleichstand', () => {
   const p = L.punktestand(3, [{ gruppe: 0, punkte: 4, ok: true }, { gruppe: 1, punkte: 5, ok: false }, { gruppe: 2, punkte: 4, ok: true }]);
   assert.deepEqual(p, [4, 0, 4]);
