@@ -1,8 +1,9 @@
 # Publisher nach Word und Seitenwerk
 
-Dieses Repository enthält zwei Programme:
+Dieses Repository enthält drei Programme:
 
 - **Seitenwerk** (Ordner `Seitenwerk/`): Layoutprogramm für Windows im Stil von Microsoft Publisher, das `.pub`-Dateien öffnen kann. Siehe [Seitenwerk/README.md](Seitenwerk/README.md).
+- **Hausgemacht** (Ordner `Hausgemacht/`): Partyspiel für iPhone und iPad mit selbst geschriebenen Begriffen. Siehe [Hausgemacht/README.md](Hausgemacht/README.md).
 - **Publisher nach Word** (unten): wandelt `.pub`-Dateien in Word-Dateien um.
 
 ## Publisher nach Word

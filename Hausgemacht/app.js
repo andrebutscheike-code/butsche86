@@ -1,0 +1,299 @@
+{
+  const { KATEGORIEN, austeilen, fehlende, punktestand, rangliste, namen } = Logik;
+  const SPEICHER = 'hausgemacht-1';
+  const FARBEN = ['#8a2f86', '#ef6c00', '#0899a8', '#ee6aa0', '#7a4a2a', '#7aa817'];
+  const STIFTE = ['#1a1a1a', '#d03222', '#1c5fcf', '#0b7a4b', '#f2a900'];
+  const KAT = {
+    pantomime: { name: 'Pantomime', regel: 'Nur Gesten, keine Geräusche, keine Wörter.',
+      ideen: ['Eine typische Geste von jemandem am Tisch', 'Etwas, das im letzten Urlaub passiert ist', 'Ein Hobby aus eurem Freundeskreis', 'Eine Panne, über die ihr heute noch lacht', 'Was jemand von euch jeden Morgen macht'] },
+    zeichnen: { name: 'Zeichnen', regel: 'Keine Buchstaben, keine Zahlen, nicht sprechen.',
+      ideen: ['Ein Ort, den alle hier kennen', 'Ein Gegenstand, an dem jemand sehr hängt', 'Ein Tier und sein Mensch', 'Das Lieblingsessen von jemandem am Tisch', 'Ein gemeinsames Erlebnis als Bild'] },
+    beschreiben: { name: 'Beschreiben', regel: 'Den Begriff und Teile davon nicht aussprechen.',
+      ideen: ['Ein Spruch, den ihr alle kennt', 'Eine gemeinsame Bekanntschaft', 'Ein Film oder Lied, das zu euch gehört', 'Ein Wort, das nur ihr benutzt', 'Ein Fest, bei dem ihr alle wart'] } };
+  const app = document.getElementById('app'), dlg = document.getElementById('dlg');
+  const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const pkt = n => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
+
+  const neueGruppe = i => ({ name: `Gruppe ${i + 1}`, personen: '', farbe: i, begriffe: leer() });
+  const leer = () => Object.fromEntries(KATEGORIEN.map(k => [k, []]));
+  const neu = () => ({ seite: 'start', stufen: 5, zeit: 60, ton: true, gruppen: [0, 1, 2].map(neueGruppe),
+    schreibt: 0, stapel: null, zug: 0, verlauf: [], rest: 0, striche: [], idee: {} });
+  let S = neu(), ende = 0, takt = 0, farbe = 0, strich = null, wach = null, ton = null, letzterPiep = 0;
+
+  const sichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(S)); } catch {} };
+  const laden = () => { try { return JSON.parse(localStorage.getItem(SPEICHER)); } catch { return null; } };
+
+  // ---------- Bilder ----------
+  const ICON = {
+    pantomime: '<path d="M8 13c10-5 38-5 48 0 1 22-6 41-24 45C14 54 7 35 8 13Z" fill="#fff"/><path d="M15 25c3-5 10-5 13 0M36 25c3-5 10-5 13 0" stroke="#2b1708" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M19 38c7 11 19 11 26 0Z" fill="#2b1708"/>',
+    zeichnen: '<path d="m10 54 4-16L42 10c3-3 8-3 11 0s3 8 0 11L25 49Z" fill="#fff"/><path d="m10 54 4-16 11 11Z" fill="#ffc629"/><path d="m10 54 1.7-6.5 4.8 4.8Z" fill="#2b1708"/><path d="m36 16 11 11" stroke="#2b1708" stroke-width="4"/>',
+    beschreiben: '<path d="M12 8h40a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H30L16 58V46h-4a8 8 0 0 1-8-8V16a8 8 0 0 1 8-8Z" fill="#fff"/><path d="M15 21h34M15 32h22" stroke="#2b1708" stroke-width="5" stroke-linecap="round"/>' };
+  const icon = k => `<svg viewBox="0 0 64 64" aria-hidden="true">${ICON[k]}</svg>`;
+  // Einmachglas; voll = Anteil 0..1 der sichtbaren Zettel
+  const GLAS = 'M34 62h132c4 14 20 20 20 44v112c0 16-10 26-26 26H40c-16 0-26-10-26-26V106c0-24 16-30 20-44Z';
+  const glas = (deckel, voll, offen) => {
+    const z = [];
+    for (let i = 0; i < 24; i++) z.push([22 + (i % 4) * 41 + (i % 8 > 3 ? -10 : 0), 212 - Math.floor(i / 4) * 24, (i * 47) % 50 - 25, i % 3]);
+    const papier = ([x, y, r, k]) => `<g transform="translate(${x} ${y}) rotate(${r} 20 12)"><rect width="42" height="26" rx="2" fill="#fffdf6"/><path d="M0 2a2 2 0 0 1 2-2h9v26H2a2 2 0 0 1-2-2Z" fill="var(--${KATEGORIEN[k]})"/><path d="M17 9h18M17 16h12" stroke="#2b170866" stroke-width="2.5"/></g>`;
+    const id = 'g' + Math.random().toString(36).slice(2);
+    return `<svg viewBox="0 ${offen ? -46 : 20} 200 ${offen ? 300 : 232}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${GLAS}"/></clipPath></defs>
+      <ellipse cx="100" cy="245" rx="92" ry="7" fill="#0002"/><path d="${GLAS}" fill="#ffffff80"/>
+      <g clip-path="url(#${id})">${z.slice(0, Math.ceil(voll * 24)).map(papier).join('')}<path d="M150 62h50v190h-34c10-60 8-130-16-190Z" fill="#2b170818"/></g>
+      ${offen ? [[42, 34, -24, 0], [94, 22, 14, 1], [66, -2, -8, 2], [122, -22, 28, 0], [30, -26, -34, 1]].map(papier).join('') : ''}
+      <path d="${GLAS}" fill="none" stroke="#fff" stroke-width="5"/><path d="M29 112v84" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".85"/>
+      ${offen ? `<rect x="30" y="54" width="140" height="13" rx="6" fill="${deckel}"/>`
+        : `<rect x="26" y="34" width="148" height="30" rx="7" fill="${deckel}"/><path d="M26 52h148v5a7 7 0 0 1-7 7H33a7 7 0 0 1-7-7Z" fill="#0003"/><path d="M36 41h70" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/>`}</svg>`;
+  };
+  const gFarbe = g => FARBEN[g.farbe];
+
+  // ---------- Spielstand ----------
+  const G = () => S.gruppen.length, zuege = () => G() * 3 * S.stufen;
+  const dran = () => S.zug % G(), runde = () => Math.floor(S.zug / G());
+  const karte = () => S.stapel[dran()][runde()];
+  const person = () => { const n = namen(S.gruppen[dran()].personen); return n.length ? n[runde() % n.length] : ''; };
+  const kopf = links => `<div class="oben"><span>${links}</span><button data-a="menue">Menü</button></div>`;
+
+  const letzte = () => {
+    const v = S.verlauf.at(-1); if (!v) return '';
+    return `<div class="letzte" role="status"><span><b>${esc(v.begriff)}</b><br>${v.ok ? `Erraten: ${pkt(v.punkte)} für ${esc(S.gruppen[v.gruppe].name)}` : `Nicht erraten von ${esc(S.gruppen[v.gruppe].name)}`}</span><button class="link klein" data-a="korrigieren">Korrigieren</button></div>`;
+  };
+  const stand = () => {
+    const p = punktestand(G(), S.verlauf), max = Math.max(1, ...p);
+    return `<ul class="stand">${S.gruppen.map((g, i) => `<li style="--w:${p[i] / max * 100}%;--t:${gFarbe(g)}"><span>${esc(g.name)}</span><b>${p[i]}</b><i></i></li>`).join('')}</ul>`;
+  };
+
+  // ---------- Seiten ----------
+  const SEITEN = {
+    start: () => ['start', '', `<div class="glas">${glas('#d03222', .8, true)}</div>
+      <div class="ende"><h1>Hausgemacht</h1><p>Ihr schreibt die Begriffe, die anderen müssen sie darstellen, zeichnen oder erklären.</p>
+      <button class="haupt" data-a="zu" data-v="gruppen">Neues Spiel</button><button class="neben" data-a="regeln">Spielregeln</button></div>`],
+
+    gruppen: () => ['', '', `<div class="oben"><button class="link" data-a="zu" data-v="start">Zurück</button></div><h1>Wer spielt mit?</h1><p>Tragt ihr die Personen ein, sagt die App an, wer das Gerät nimmt. Das ist freiwillig.</p>
+      <ul class="gruppen">${S.gruppen.map((g, i) => `<li>${glas(gFarbe(g), .6)}<div class="felder">
+        <input class="feld" id="name-${i}" data-e="name" data-i="${i}" value="${esc(g.name)}" maxlength="24" aria-label="Name der Gruppe ${i + 1}" placeholder="Name der Gruppe" autocomplete="off">
+        <input class="feld" id="personen-${i}" data-e="personen" data-i="${i}" value="${esc(g.personen)}" maxlength="120" aria-label="Personen in Gruppe ${i + 1}" placeholder="Anna, Ben" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+        ${G() > 2 ? `<button class="link klein" data-a="weg" data-i="${i}" aria-label="${esc(g.name)} entfernen">Entfernen</button>` : '<span></span>'}</li>`).join('')}</ul>
+      ${G() < 6 ? '<button class="neben" data-a="dazu">Gruppe hinzufügen</button>' : ''}
+      <div>${[['stufen', 'Begriffe je Kategorie', S.stufen], ['zeit', 'Zeit pro Karte', S.zeit + ' s']].map(([k, t, w]) => `<div class="wahl"><span><b>${t}</b>${k === 'stufen' ? `<br><span class="klein">Wert: 1 bis ${S.stufen} Punkte</span>` : ''}</span><span class="steller"><button data-a="stell" data-k="${k}" data-d="-1" aria-label="${t}: weniger">−</button><output>${w}</output><button data-a="stell" data-k="${k}" data-d="1" aria-label="${t}: mehr">+</button></span></div>`).join('')}</div>
+      <div class="ende"><p>Das ergibt ${zuege()} Karten. Jede Gruppe schreibt ${3 * S.stufen} Begriffe und ist ${3 * S.stufen}-mal dran. Spielzeit: bis zu ${Math.round(zuege() * (S.zeit + 20) / 60 / 5) * 5 || 5} Minuten.</p>
+      <button class="haupt" data-a="zupool">Weiter zu den Begriffen</button></div>`],
+
+    pool: () => {
+      const offen = S.gruppen.map(g => fehlende(g, S.stufen).length), alle = offen.every(o => !o);
+      return ['', '', `<div class="oben"><button class="link" data-a="zu" data-v="gruppen">Zurück</button></div><h1>${alle ? 'Alle Gläser sind voll' : 'Füllt eure Gläser'}</h1>
+      <p>${alle ? 'Es kann losgehen. Gezogen werden nur Begriffe der anderen Gruppen.' : 'Gebt das Gerät reihum weiter. Nur die Gruppe, die schreibt, schaut auf den Bildschirm.'}</p>
+      <ul class="pool">${S.gruppen.map((g, i) => `<li>${glas(gFarbe(g), 1 - offen[i] / (3 * S.stufen))}<span><h3>${esc(g.name)}</h3>${offen[i] ? `${3 * S.stufen - offen[i]} von ${3 * S.stufen} Begriffen` : 'Fertig'}</span><button class="neben" data-a="${3 * S.stufen === offen[i] ? 'schreiben' : 'aendern'}" data-i="${i}">${offen[i] ? 'Schreiben' : 'Ändern'}</button></li>`).join('')}</ul>
+      <div class="ende"><button class="haupt" data-a="los" ${alle ? '' : 'disabled'}>Spiel starten</button></div>`];
+    },
+
+    schreiben: () => {
+      const g = S.gruppen[S.schreibt];
+      return ['', '', `<div class="oben"><button class="link" data-a="zu" data-v="pool">Zurück</button></div><h1>${esc(g.name)} schreibt</h1>
+      <p>Die Zahl links ist der Punktwert: 1 ist leicht, ${S.stufen} ist richtig schwer. Ihr könnt die Begriffe auch erst auf Papier sammeln und dann hier eintippen.</p>
+      ${KATEGORIEN.map(k => `<section class="block" style="--k:var(--${k})"><header>${icon(k)}<h2>${KAT[k].name}</h2></header>
+        ${[...Array(S.stufen).keys()].map(s => `<label class="zettel"><b>${s + 1}</b><input id="b-${k}-${s}" data-e="begriff" data-k="${k}" data-s="${s}" value="${esc(g.begriffe[k][s] || '')}" maxlength="60" aria-label="${KAT[k].name}, ${pkt(s + 1)}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>`).join('')}
+        <button class="link klein" data-a="idee" data-k="${k}">${S.idee[k] ? 'Idee: ' + KAT[k].ideen[S.idee[k] - 1] : 'Keine Idee? Anstoß zeigen'}</button></section>`).join('')}
+      <div class="ende"><p id="hinweis" role="status"></p><button class="haupt" data-a="fertig">Zettel ins Glas</button></div>`];
+    },
+
+    zug: () => {
+      const g = S.gruppen[dran()], p = person();
+      return ['', '', `${kopf(`Karte ${S.zug + 1} von ${zuege()}`)}${letzte()}
+      <div class="dran">${glas(gFarbe(g), 1 - runde() / (3 * S.stufen))}<h1>${esc(g.name)} ist dran</h1>
+      <p>${p ? `<b>${esc(p)}</b> nimmt das Gerät.` : 'Eine Person nimmt das Gerät.'} Der Rest der Gruppe schaut weg.</p></div>
+      ${stand()}<div class="ende"><button class="haupt" data-a="ziehen">Karte ziehen</button></div>`];
+    },
+
+    karte: () => {
+      const c = karte();
+      return ['kat', c.kat, `${kopf(`Karte ${S.zug + 1} von ${zuege()}`)}
+      <div class="katkopf">${icon(c.kat)}<div><h1>${KAT[c.kat].name}</h1><p>${KAT[c.kat].regel}</p></div></div>
+      <div class="karte"><p class="gross" lang="de">${esc(c.begriff)}</p><span class="punkt">${pkt(c.punkte)}</span><p>Zettel von ${esc(S.gruppen[c.von].name)}</p></div>
+      <div class="ende"><button class="haupt" data-a="starten">${S.zeit} Sekunden starten</button></div>`];
+    },
+
+    spiel: () => {
+      const c = karte(), z = c.kat === 'zeichnen';
+      return [z ? 'kat malen' : 'kat', c.kat, `<div class="oben"><span>${KAT[c.kat].name}, ${pkt(c.punkte)}</span>${z ? '<span class="uhr" id="uhr" role="timer"></span>' : ''}<button data-a="pause" id="pause">Pause</button></div>
+      <div class="balken"><i id="balken"></i></div>
+      ${z ? `<div class="flaeche"><canvas id="bild" aria-label="Zeichenfläche"></canvas></div><div class="stifte">${STIFTE.map((f, i) => `<button class="farbe" data-a="farbe" data-i="${i}" aria-label="Stiftfarbe ${['Schwarz', 'Rot', 'Blau', 'Grün', 'Gelb'][i]}" aria-pressed="${i === farbe}" style="--f:${f}"><span></span></button>`).join('')}<button data-a="zurueck">Rückgängig</button><button data-a="leeren">Leeren</button></div>`
+        : `<div class="uhr" id="uhr" role="timer"></div>`}
+      <div class="ende"><button class="spick" id="spick">Halten, um den Begriff zu sehen</button><div class="zwei"><button class="neben" data-a="wertung" data-v="0">Nicht erraten</button><button class="haupt" data-a="wertung" data-v="1">Erraten</button></div></div>`];
+    },
+
+    ende: () => {
+      const r = rangliste(punktestand(G(), S.verlauf)), sieger = r.filter(x => x.platz === 1).map(x => esc(S.gruppen[x.gruppe].name).replace(/ /g, '\u00a0'));
+      return ['', '', `${kopf('Spielende')}<h1>${sieger.length > 1 ? sieger.slice(0, -1).join(', ') + ' und ' + sieger.at(-1) + ' teilen sich den Sieg' : sieger[0] + ' gewinnt'}</h1>
+      <ol class="rang">${r.map(x => `<li class="${x.platz === 1 ? 'eins' : ''}"><span class="gross">${x.platz}.</span><span><h3>${esc(S.gruppen[x.gruppe].name)}</h3><span class="klein">${KATEGORIEN.map(k => `${KAT[k].name} ${S.verlauf.filter(v => v.gruppe === x.gruppe && v.kat === k && v.ok).reduce((a, v) => a + v.punkte, 0)}`).join(', ')}</span></span><span class="gross">${x.punkte}</span></li>`).join('')}</ol>
+      ${letzte()}<details><summary>Alle gespielten Begriffe</summary><ul class="alle">${S.verlauf.map(v => `<li><b>${esc(v.begriff)}</b><span>${v.ok ? '+' + v.punkte : '0'}</span><span class="klein">${KAT[v.kat].name}, gespielt von ${esc(S.gruppen[v.gruppe].name)}</span></li>`).join('')}</ul></details>
+      <div class="ende"><button class="haupt" data-a="revanche">Revanche mit neuen Begriffen</button><button class="neben" data-a="neustart">Neue Gruppen</button></div>`];
+    } };
+
+  function zeigen(nachOben) {
+    const [klasse, kat, html] = SEITEN[S.seite]();
+    app.className = klasse; app.style.setProperty('--k', kat ? `var(--${kat})` : ''); app.innerHTML = html;
+    document.body.style.background = kat ? `var(--${kat})` : '';
+    if (nachOben) scrollTo(0, 0);
+    if (S.seite === 'spiel') { uhrZeigen(); leinwand(); }
+    sichern();
+  }
+  const zu = seite => { S.seite = seite; zeigen(true); };
+
+  // ---------- Dialog ----------
+  function fragen(titel, text, ja, tun) {
+    dlg.innerHTML = `<div><h2 id="dlg-t">${titel}</h2><p>${text}</p><button class="haupt" id="dlg-ja">${ja}</button><button class="neben" id="dlg-nein">Abbrechen</button></div>`;
+    dlg.querySelector('#dlg-ja').onclick = () => { dlg.close(); tun(); };
+    dlg.querySelector('#dlg-nein').onclick = () => dlg.close();
+    if (!dlg.open) dlg.showModal();
+  }
+  function regeln() {
+    dlg.innerHTML = `<div><h2 id="dlg-t">Spielregeln</h2><ol>
+      <li>Bildet zwei bis sechs Gruppen mit mindestens zwei Personen.</li>
+      <li>Jede Gruppe schreibt eigene Begriffe für Pantomime, Zeichnen und Beschreiben. Je schwerer der Begriff, desto mehr Punkte.</li>
+      <li>Reihum zieht eine Gruppe eine zufällige Karte. Sie stammt immer von einer anderen Gruppe.</li>
+      <li>Eine Person stellt den Begriff dar, die eigene Gruppe rät. Die anderen achten auf die Regeln.</li>
+      <li>Wird der Begriff rechtzeitig erraten, gibt es die Punkte der Karte, sonst keine.</li>
+      <li>Jede Gruppe spielt in jeder Kategorie jeden Punktwert genau einmal. Alle können also gleich viele Punkte holen.</li></ol>
+      <button class="haupt" id="dlg-nein">Schließen</button></div>`;
+    dlg.querySelector('#dlg-nein').onclick = () => dlg.close();
+    if (!dlg.open) dlg.showModal();
+  }
+  function menue() {
+    const spielt = S.seite !== 'ende';
+    dlg.innerHTML = `<div><h2 id="dlg-t">Menü</h2><button class="neben" id="m-ton">Ton: ${S.ton ? 'an' : 'aus'}</button><button class="neben" id="m-regeln">Spielregeln</button>
+      ${spielt ? '<button class="neben" id="m-ende">Spiel jetzt auswerten</button>' : ''}<button class="neben" id="m-neu">Spiel verwerfen</button><button class="haupt" id="dlg-nein">Weiterspielen</button></div>`;
+    const k = (id, f) => { const e = dlg.querySelector(id); if (e) e.onclick = f; };
+    k('#m-ton', () => { S.ton = !S.ton; sichern(); menue(); }); k('#m-regeln', regeln); k('#dlg-nein', () => dlg.close());
+    k('#m-ende', () => fragen('Jetzt auswerten?', 'Die restlichen Karten werden nicht mehr gespielt.', 'Auswerten', () => zu('ende')));
+    k('#m-neu', () => fragen('Spiel verwerfen?', 'Punktestand und alle Begriffe werden gelöscht.', 'Verwerfen', AKTION.neustart));
+    if (!dlg.open) dlg.showModal();
+  }
+
+  // ---------- Uhr und Ton ----------
+  function piep(hz, dauer) {
+    if (!S.ton || !ton) return;
+    try {
+      const o = ton.createOscillator(), l = ton.createGain(), t = ton.currentTime;
+      o.frequency.value = hz; o.type = 'triangle'; l.gain.setValueAtTime(.4, t); l.gain.exponentialRampToValueAtTime(.001, t + dauer);
+      o.connect(l).connect(ton.destination); o.start(t); o.stop(t + dauer);
+    } catch {}
+  }
+  const wachBleiben = async an => { try { if (an) { const w = await navigator.wakeLock.request('screen'); if (takt) wach = w; else w.release(); } else { wach?.release(); wach = null; } } catch {} };
+  function uhrStart() {
+    try { ton ||= new (window.AudioContext || window.webkitAudioContext)(); ton.resume().catch(() => {}); } catch {}
+    ende = Date.now() + S.rest; letzterPiep = 0; clearInterval(takt); takt = setInterval(uhrTick, 100); wachBleiben(true);
+  }
+  function uhrStopp() { if (!takt) return; clearInterval(takt); takt = 0; S.rest = Math.max(0, ende - Date.now()); wachBleiben(false); }
+  function uhrTick() {
+    S.rest = Math.max(0, ende - Date.now());
+    const s = Math.ceil(S.rest / 1000);
+    if (s && s <= 5 && s !== letzterPiep) { letzterPiep = s; piep(660, .12); }
+    if (!S.rest) { uhrStopp(); piep(220, 1.1); strichEnde(); sichern(); }
+    uhrZeigen();
+  }
+  function uhrZeigen() {
+    const u = document.getElementById('uhr'); if (!u) return;
+    const t = S.rest ? String(Math.ceil(S.rest / 1000)) : 'Zeit um';
+    if (u.textContent !== t) u.textContent = t;
+    if (!S.rest && !u.closest('.malen')) u.style.fontSize = 'clamp(56px,18vw,120px)';
+    app.classList.toggle('um', !S.rest);
+    document.getElementById('balken').style.transform = `scaleX(${S.rest / (S.zeit * 1000)})`;
+    const p = document.getElementById('pause'); p.textContent = takt ? 'Pause' : 'Weiter'; p.hidden = !S.rest;
+  }
+
+  // ---------- Zeichenfläche (Koordinaten relativ zur Breite) ----------
+  const stift = (x, b, s) => {
+    x.strokeStyle = STIFTE[s.f]; x.lineWidth = Math.max(4, b * .009); x.lineCap = x.lineJoin = 'round'; x.beginPath();
+    s.p.forEach(([px, py], i) => i ? x.lineTo(px * b, py * b) : x.moveTo(px * b, py * b));
+    if (s.p.length === 1) x.lineTo(s.p[0][0] * b + .1, s.p[0][1] * b);
+    x.stroke();
+  };
+  function malen() {
+    const c = document.getElementById('bild'); if (!c) return;
+    const r = c.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, r.width, r.height);
+    S.striche.forEach(s => stift(x, r.width, s));
+    if (strich) stift(x, r.width, strich);
+  }
+  const strichEnde = () => { if (strich) { S.striche.push(strich); strich = null; malen(); sichern(); } };
+  const groesse = new ResizeObserver(() => malen());
+  function leinwand() {
+    groesse.disconnect(); strich = null;
+    const c = document.getElementById('bild'); if (!c) return;
+    let finger = null;
+    const ort = e => { const r = c.getBoundingClientRect(); return [+((e.clientX - r.left) / r.width).toFixed(4), +((e.clientY - r.top) / r.width).toFixed(4)]; };
+    c.onpointerdown = e => { if (!takt || strich) return; e.preventDefault(); finger = e.pointerId; c.setPointerCapture(finger); strich = { f: farbe, p: [ort(e)] }; malen(); };
+    c.onpointermove = e => { if (!strich || e.pointerId !== finger) return; const l = e.getCoalescedEvents?.() || []; (l.length ? l : [e]).forEach(p => strich.p.push(ort(p))); malen(); };
+    c.onpointerup = c.onpointercancel = e => { if (e.pointerId === finger) strichEnde(); };
+    groesse.observe(c);
+  }
+
+  // ---------- Aktionen ----------
+  const AKTION = {
+    zu: d => zu(d.v), regeln, menue,
+    dazu: () => { const frei = FARBEN.findIndex((_, f) => !S.gruppen.some(g => g.farbe === f)); S.gruppen.push({ ...neueGruppe(G()), farbe: frei }); zeigen(); },
+    weg: d => { const g = S.gruppen[d.i], tun = () => { S.gruppen.splice(d.i, 1); zeigen(); };
+      KATEGORIEN.some(k => g.begriffe[k].some(b => b?.trim())) ? fragen('Gruppe entfernen?', `Die Begriffe von ${esc(g.name)} werden gelöscht.`, 'Entfernen', tun) : tun(); },
+    stell: d => { if (d.k === 'stufen') S.stufen = Math.min(10, Math.max(2, S.stufen + +d.d)); else S.zeit = Math.min(180, Math.max(30, S.zeit + 15 * d.d)); zeigen(); app.querySelector(`[data-k="${d.k}"][data-d="${d.d}"]`).focus(); },
+    zupool: () => { S.gruppen.forEach((g, i) => g.name = g.name.trim() || `Gruppe ${i + 1}`); zu('pool'); },
+    schreiben: d => { S.schreibt = +d.i; S.idee = {}; zu('schreiben'); },
+    aendern: d => { const n = esc(S.gruppen[d.i].name); fragen(`Hat ${n} das Gerät?`, 'Auf der nächsten Seite stehen die geheimen Begriffe dieser Gruppe.', 'Ja, öffnen', () => AKTION.schreiben(d)); },
+    idee: (d, el) => { S.idee[d.k] = (S.idee[d.k] || 0) % KAT[d.k].ideen.length + 1; el.textContent = 'Idee: ' + KAT[d.k].ideen[S.idee[d.k] - 1]; sichern(); },
+    fertig: () => {
+      const f = fehlende(S.gruppen[S.schreibt], S.stufen);
+      document.querySelectorAll('.zettel').forEach(z => z.classList.remove('fehlt'));
+      if (!f.length) return zu('pool');
+      f.forEach(x => document.getElementById(`b-${x.kat}-${x.s}`).parentNode.classList.add('fehlt'));
+      document.getElementById('hinweis').textContent = f.length === 1 ? 'Es fehlt noch 1 Begriff.' : `Es fehlen noch ${f.length} Begriffe.`;
+      document.getElementById(`b-${f[0].kat}-${f[0].s}`).focus();
+    },
+    los: () => { S.stapel = austeilen(S.gruppen, S.stufen); S.zug = 0; S.verlauf = []; zu('zug'); },
+    ziehen: () => zu('karte'),
+    starten: () => { S.rest = S.zeit * 1000; S.striche = []; farbe = 0; uhrStart(); zu('spiel'); },
+    pause: () => { if (takt) { strichEnde(); uhrStopp(); } else uhrStart(); uhrZeigen(); sichern(); },
+    farbe: d => { farbe = +d.i; document.querySelectorAll('.farbe').forEach((b, i) => b.setAttribute('aria-pressed', i === farbe)); },
+    zurueck: () => { S.striche.pop(); malen(); sichern(); },
+    leeren: () => { S.striche = []; malen(); sichern(); },
+    wertung: d => {
+      uhrStopp(); strich = null; S.striche = [];
+      const ok = d.v === '1'; S.verlauf.push({ ...karte(), gruppe: dran(), ok }); S.zug++;
+      if (ok) { piep(660, .15); setTimeout(() => piep(990, .3), 130); }
+      zu(S.zug >= zuege() ? 'ende' : 'zug');
+    },
+    korrigieren: () => { const v = S.verlauf.at(-1); v.ok = !v.ok; zeigen(); },
+    revanche: () => { S.gruppen.forEach(g => g.begriffe = leer()); Object.assign(S, { stapel: null, zug: 0, verlauf: [] }); zu('pool'); },
+    neustart: () => { S = { ...neu(), ton: S.ton }; zu('start'); } };
+
+  app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) AKTION[b.dataset.a](b.dataset, b); });
+  app.addEventListener('input', e => {
+    const d = e.target.dataset, w = e.target.value;
+    if (d.e === 'begriff') { S.gruppen[S.schreibt].begriffe[d.k][d.s] = w; if (w.trim()) e.target.parentNode.classList.remove('fehlt'); }
+    else if (d.e) S.gruppen[d.i][d.e] = w;
+    sichern();
+  });
+  app.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+    e.preventDefault(); const f = [...app.querySelectorAll('input')], n = f[f.indexOf(e.target) + 1]; n ? n.focus() : e.target.blur();
+  });
+  // Spickzettel: nur sichtbar, solange der Knopf gehalten wird
+  const spick = an => { const b = document.getElementById('spick'); if (b) b.textContent = an ? karte().begriff : 'Halten, um den Begriff zu sehen'; };
+  app.addEventListener('pointerdown', e => { if (e.target.id === 'spick') spick(true); });
+  for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, () => spick(false));
+  app.addEventListener('keydown', e => { if (e.target.id === 'spick' && e.key === ' ') { e.preventDefault(); spick(true); } });
+  app.addEventListener('keyup', () => spick(false));
+  app.addEventListener('contextmenu', e => { if (e.target.closest('.kat')) e.preventDefault(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { spick(false); if (takt) { strichEnde(); uhrStopp(); uhrZeigen(); } sichern(); } });
+
+  // ---------- Start ----------
+  const start = d => {
+    const alt = d?.gruppen ? d : laden();
+    if (alt?.gruppen && SEITEN[alt.seite]) S = { ...neu(), ...alt };
+    if (S.seite === 'schreiben') S.seite = 'pool'; // nach Neuladen keine geheimen Begriffe zeigen
+    zeigen(true);
+  };
+  const hot = window.claude?.hot;
+  hot?.snapshot?.(() => { if (takt) S.rest = Math.max(0, ende - Date.now()); return S; });
+  hot?.ready ? hot.ready(start) : start(hot?.data);
+  if ('serviceWorker' in navigator && window.top === window && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
