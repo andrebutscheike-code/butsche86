@@ -1,5 +1,5 @@
 {
-  const { KATEGORIEN, austeilen, fehlende, punktestand, rangliste, namen } = Logik;
+  const { KATEGORIEN, austeilen, fehlende, punktestand, rangliste, namen, halbe, klauer, offeneWerte, wertWaehlen } = Logik;
   const SPEICHER = 'hausgemacht-1';
   const FARBEN = ['#8a2f86', '#ef6c00', '#0899a8', '#ee6aa0', '#7a4a2a', '#7aa817'];
   const STIFTE = ['#1a1a1a', '#d03222', '#1c5fcf', '#0b7a4b', '#f2a900'];
@@ -16,7 +16,7 @@
 
   const neueGruppe = i => ({ name: `Gruppe ${i + 1}`, personen: '', farbe: i, begriffe: leer() });
   const leer = () => Object.fromEntries(KATEGORIEN.map(k => [k, []]));
-  const neu = () => ({ seite: 'start', stufen: 5, zeit: 60, ton: true, gruppen: [0, 1, 2].map(neueGruppe),
+  const neu = () => ({ seite: 'start', stufen: 5, zeit: 60, ton: true, klauen: true, risiko: true, wert: 0, gruppen: [0, 1, 2].map(neueGruppe),
     schreibt: 0, stapel: null, zug: 0, verlauf: [], rest: 0, striche: [], idee: {} });
   let S = neu(), ende = 0, takt = 0, farbe = 0, strich = null, stiftModus = false, fingerAn = false, frage = null, abbruch = null, foto = null, wach = null, ton = null, letzterPiep = 0;
 
@@ -53,9 +53,12 @@
   const person = () => { const n = namen(S.gruppen[dran()].personen); return n.length ? n[runde() % n.length] : ''; };
   const kopf = links => `<div class="oben"><span>${links}</span><button data-a="menue">Menü</button></div>`;
 
+  const ausgang = v => v.ok ? `Erraten: ${pkt(v.punkte)} für ${esc(S.gruppen[v.gruppe].name)}`
+    : v.klau != null ? `Geklaut: ${pkt(halbe(v.punkte))} für ${esc(S.gruppen[v.klau].name)}` : `Nicht erraten von ${esc(S.gruppen[v.gruppe].name)}`;
+  const klauAn = () => S.klauen && G() > 2;
   const letzte = () => {
     const v = S.verlauf.at(-1); if (!v) return '';
-    return `<div class="letzte" role="status"><span><b>${esc(v.begriff)}</b><br>${v.ok ? `Erraten: ${pkt(v.punkte)} für ${esc(S.gruppen[v.gruppe].name)}` : `Nicht erraten von ${esc(S.gruppen[v.gruppe].name)}`}</span><button class="link klein" data-a="korrigieren">Korrigieren</button></div>`;
+    return `<div class="letzte" role="status"><span><b>${esc(v.begriff)}</b><br>${ausgang(v)}</span><button class="link klein" data-a="korrigieren">Korrigieren</button></div>`;
   };
   const stand = () => {
     const p = punktestand(G(), S.verlauf), max = Math.max(1, ...p);
@@ -76,7 +79,8 @@
         <input class="feld" id="personen-${i}" data-e="personen" data-i="${i}" value="${esc(g.personen)}" maxlength="120" aria-label="Personen in Gruppe ${i + 1}" placeholder="Anna, Ben" autocomplete="off" autocorrect="off" spellcheck="false"></div>
         ${G() > 2 ? `<button class="link klein" data-a="weg" data-i="${i}" aria-label="${esc(g.name)} entfernen">Entfernen</button>` : '<span></span>'}</li>`).join('')}</ul>
       ${G() < 6 ? '<button class="neben" data-a="dazu">Gruppe hinzufügen</button>' : ''}
-      <div>${[['stufen', 'Begriffe je Kategorie', S.stufen], ['zeit', 'Zeit pro Karte', S.zeit + ' s']].map(([k, t, w]) => `<div class="wahl"><span><b>${t}</b>${k === 'stufen' ? `<br><span class="klein">Wert: 1 bis ${S.stufen} Punkte</span>` : ''}</span><span class="steller"><button data-a="stell" data-k="${k}" data-d="-1" aria-label="${t}: weniger">−</button><output>${w}</output><button data-a="stell" data-k="${k}" data-d="1" aria-label="${t}: mehr">+</button></span></div>`).join('')}</div>
+      <div>${[['stufen', 'Begriffe je Kategorie', S.stufen], ['zeit', 'Zeit pro Karte', S.zeit + ' s']].map(([k, t, w]) => `<div class="wahl"><span><b>${t}</b>${k === 'stufen' ? `<br><span class="klein">Wert: 1 bis ${S.stufen} Punkte</span>` : ''}</span><span class="steller"><button data-a="stell" data-k="${k}" data-d="-1" aria-label="${t}: weniger">−</button><output>${w}</output><button data-a="stell" data-k="${k}" data-d="1" aria-label="${t}: mehr">+</button></span></div>`).join('')}
+      ${[['klauen', 'Klauen', G() > 2 ? 'Nicht erraten? Dann dürfen andere für halbe Punkte raten.' : 'Geht ab drei Gruppen.', klauAn()], ['risiko', 'Risiko', 'Die Kategorie ist Zufall, den Punktwert wählt ihr selbst.', S.risiko]].map(([k, t, x, an]) => `<div class="wahl"><span><b id="s-${k}">${t}</b><br><span class="klein">${x}</span></span><button class="schalter" role="switch" aria-checked="${an}" aria-labelledby="s-${k}" data-a="schalter" data-k="${k}" ${k === 'klauen' && G() < 3 ? 'disabled' : ''}><i></i></button></div>`).join('')}</div>
       <div class="ende"><p>Das ergibt ${zuege()} Karten. Jede Gruppe schreibt ${3 * S.stufen} Begriffe und ist ${3 * S.stufen}-mal dran. Spielzeit: bis zu ${Math.round(zuege() * (S.zeit + 20) / 60 / 5) * 5 || 5} Minuten.</p>
       <button class="haupt" data-a="zupool">Weiter zu den Begriffen</button></div>`],
 
@@ -105,8 +109,26 @@
       const g = S.gruppen[dran()], p = person();
       return ['', '', `${kopf(`Karte ${S.zug + 1} von ${zuege()}`)}${letzte()}
       <div class="dran">${glas(gFarbe(g), 1 - runde() / (3 * S.stufen))}<h1>${esc(g.name)} ist dran</h1>
-      <p>${p ? `<b>${esc(p)}</b> nimmt das Gerät.` : 'Eine Person nimmt das Gerät.'} Der Rest der Gruppe schaut weg.</p></div>
-      ${stand()}<div class="ende"><button class="haupt" data-a="ziehen">Karte ziehen</button></div>`];
+      <p>${S.risiko ? 'Zieht eure Kategorie und wählt dann gemeinsam den Punktwert.</p></div>' : `${p ? `<b>${esc(p)}</b> nimmt das Gerät.` : 'Eine Person nimmt das Gerät.'} Der Rest der Gruppe schaut weg.</p></div>`}
+      ${stand()}<div class="ende"><button class="haupt" data-a="ziehen">${S.risiko ? 'Kategorie ziehen' : 'Karte ziehen'}</button></div>`];
+    },
+
+    wert: () => {
+      const c = karte(), offen = offeneWerte(S.stapel[dran()], runde()), p = person();
+      return ['kat', c.kat, `${kopf(`Karte ${S.zug + 1} von ${zuege()}`)}
+      <div class="katkopf">${icon(c.kat)}<div><h1>${KAT[c.kat].name}</h1><p>${esc(S.gruppen[dran()].name)}, wie viel traut ihr euch zu?</p></div></div>
+      <div class="werte">${[...Array(S.stufen).keys()].map(s => `<button data-a="wert" data-v="${s + 1}" aria-pressed="${S.wert === s + 1}" aria-label="${pkt(s + 1)}${offen.includes(s + 1) ? '' : ', schon gespielt'}" ${offen.includes(s + 1) ? '' : 'disabled'}>${s + 1}</button>`).join('')}</div>
+      <div class="ende"><p class="mitte">${S.wert ? `${p ? `<b>${esc(p)}</b> nimmt` : 'Eine Person nimmt'} jetzt das Gerät. Der Rest der Gruppe schaut weg.` : 'Durchgestrichene Werte habt ihr hier schon gespielt.'}</p>
+      <button class="haupt" data-a="aufdecken" ${S.wert ? '' : 'disabled'}>Karte aufdecken</button></div>`];
+    },
+
+    klau: () => {
+      const c = karte(), n = halbe(c.punkte);
+      return ['kat klau', c.kat, `<div class="oben"><button class="link" data-a="zu" data-v="spiel">Zurück</button></div>
+      <div><h1>Wer klaut?</h1><p>Jede Gruppe hier hat einen Versuch. ${esc(S.gruppen[c.von].name)} kennt den Begriff und setzt aus.</p></div>
+      ${c.kat === 'zeichnen' && S.striche.length ? '<div class="flaeche"><canvas id="bild" aria-label="Fertige Zeichnung"></canvas></div>' : ''}
+      <div class="ende">${klauer(G(), dran(), c.von).map(g => `<button class="haupt" data-a="klau" data-v="${g}">${esc(S.gruppen[g].name)}: ${pkt(n)}</button>`).join('')}
+      <button class="spick" id="spick">Halten, um den Begriff zu sehen</button><button class="neben" data-a="klau" data-v="">Niemand</button></div>`];
     },
 
     karte: () => {
@@ -129,8 +151,8 @@
     ende: () => {
       const r = rangliste(punktestand(G(), S.verlauf)), sieger = r.filter(x => x.platz === 1).map(x => esc(S.gruppen[x.gruppe].name).replace(/ /g, '\u00a0'));
       return ['', '', `${kopf('Spielende')}<h1>${sieger.length > 1 ? sieger.slice(0, -1).join(', ') + ' und ' + sieger.at(-1) + ' teilen sich den Sieg' : sieger[0] + ' gewinnt'}</h1>
-      <ol class="rang">${r.map(x => `<li class="${x.platz === 1 ? 'eins' : ''}"><span class="gross">${x.platz}.</span><span><h3>${esc(S.gruppen[x.gruppe].name)}</h3><span class="klein">${KATEGORIEN.map(k => `${KAT[k].name} ${S.verlauf.filter(v => v.gruppe === x.gruppe && v.kat === k && v.ok).reduce((a, v) => a + v.punkte, 0)}`).join(', ')}</span></span><span class="gross">${x.punkte}</span></li>`).join('')}</ol>
-      ${letzte()}<details><summary>Alle gespielten Begriffe</summary><ul class="alle">${S.verlauf.map(v => `<li><b>${esc(v.begriff)}</b><span>${v.ok ? '+' + v.punkte : '0'}</span><span class="klein">${KAT[v.kat].name}, gespielt von ${esc(S.gruppen[v.gruppe].name)}</span></li>`).join('')}</ul></details>
+      <ol class="rang">${r.map(x => `<li class="${x.platz === 1 ? 'eins' : ''}"><span class="gross">${x.platz}.</span><span><h3>${esc(S.gruppen[x.gruppe].name)}</h3><span class="klein">${KATEGORIEN.map(k => `${KAT[k].name} ${S.verlauf.filter(v => v.gruppe === x.gruppe && v.kat === k && v.ok).reduce((a, v) => a + v.punkte, 0)}`).join(', ')}${S.verlauf.some(v => v.klau != null) ? `, geklaut ${S.verlauf.filter(v => v.klau === x.gruppe).reduce((a, v) => a + halbe(v.punkte), 0)}` : ''}</span></span><span class="gross">${x.punkte}</span></li>`).join('')}</ol>
+      ${letzte()}<details><summary>Alle gespielten Begriffe</summary><ul class="alle">${S.verlauf.map(v => `<li><b>${esc(v.begriff)}</b><span>${v.ok ? '+' + v.punkte : v.klau != null ? '+' + halbe(v.punkte) : '0'}</span><span class="klein">${KAT[v.kat].name}, gespielt von ${esc(S.gruppen[v.gruppe].name)}${v.klau != null ? ', geklaut von ' + esc(S.gruppen[v.klau].name) : ''}</span></li>`).join('')}</ul></details>
       <div class="ende"><button class="haupt" data-a="revanche">Revanche mit neuen Begriffen</button><button class="neben" data-a="neustart">Neue Gruppen</button></div>`];
     } };
 
@@ -139,7 +161,8 @@
     app.className = klasse; app.style.setProperty('--k', kat ? `var(--${kat})` : ''); app.innerHTML = html;
     document.body.style.background = kat ? `var(--${kat})` : '';
     if (nachOben) scrollTo(0, 0);
-    if (S.seite === 'spiel') { uhrZeigen(); leinwand(); }
+    if (S.seite === 'spiel') uhrZeigen();
+    leinwand();
     sichern();
   }
   const zu = seite => { abbruch?.abort(); abbruch = foto = null; S.seite = seite; zeigen(true); };
@@ -203,10 +226,11 @@ Ist nichts lesbar, antworte mit [].`, { images: [bild], signal: a.signal, cache:
     dlg.innerHTML = `<div><h2 id="dlg-t">Spielregeln</h2><ol>
       <li>Bildet zwei bis sechs Gruppen mit mindestens zwei Personen.</li>
       <li>Jede Gruppe schreibt eigene Begriffe für Pantomime, Zeichnen und Beschreiben. Je schwerer der Begriff, desto mehr Punkte.</li>
-      <li>Reihum zieht eine Gruppe eine zufällige Karte. Sie stammt immer von einer anderen Gruppe.</li>
+      <li>Reihum zieht eine Gruppe eine zufällige Karte. Sie stammt immer von einer anderen Gruppe. Mit <b>Risiko</b> ist nur die Kategorie Zufall, den Punktwert wählt ihr aus euren noch offenen Karten.</li>
       <li>Eine Person stellt den Begriff dar, die eigene Gruppe rät. Die anderen achten auf die Regeln.</li>
-      <li>Wird der Begriff rechtzeitig erraten, gibt es die Punkte der Karte, sonst keine.</li>
-      <li>Jede Gruppe spielt in jeder Kategorie jeden Punktwert genau einmal. Alle können also gleich viele Punkte holen.</li></ol>
+      <li>Wird der Begriff rechtzeitig erraten, gibt es die Punkte der Karte.</li>
+      <li>Mit <b>Klauen</b> (ab drei Gruppen) dürfen sonst die anderen je einmal raten und bekommen die halben Punkte, aufgerundet. Die Gruppe, die den Begriff geschrieben hat, setzt aus.</li>
+      <li>Jede Gruppe spielt in jeder Kategorie jeden Punktwert genau einmal. Mit den eigenen Karten können also alle gleich viele Punkte holen.</li></ol>
       <button class="haupt" id="dlg-nein">Schließen</button></div>`;
     dlg.querySelector('#dlg-nein').onclick = () => dlg.close();
     if (!dlg.open) dlg.showModal();
@@ -293,9 +317,14 @@ Ist nichts lesbar, antworte mit [].`, { images: [bild], signal: a.signal, cache:
   }
 
   // ---------- Aktionen ----------
+  function abschliessen(ok, klau) {
+    S.verlauf.push({ ...karte(), gruppe: dran(), ok, klau }); S.zug++; S.striche = [];
+    if (ok || klau != null) { piep(660, .15); setTimeout(() => piep(990, .3), 130); }
+    zu(S.zug >= zuege() ? 'ende' : 'zug');
+  }
   const AKTION = {
     zu: d => zu(d.v), regeln, menue,
-    dazu: () => { const frei = FARBEN.findIndex((_, f) => !S.gruppen.some(g => g.farbe === f)); S.gruppen.push({ ...neueGruppe(G()), farbe: frei }); zeigen(); },
+    dazu: () => { const frei = FARBEN.findIndex((_, f) => !S.gruppen.some(g => g.farbe === f)); let n = 0; while (S.gruppen.some(g => g.name.trim() === `Gruppe ${n + 1}`)) n++; S.gruppen.push({ ...neueGruppe(n), farbe: frei }); zeigen(); },
     weg: d => { const g = S.gruppen[d.i], tun = () => { S.gruppen.splice(d.i, 1); zeigen(); };
       KATEGORIEN.some(k => g.begriffe[k].some(b => b?.trim())) ? fragen('Gruppe entfernen?', `Die Begriffe von ${esc(g.name)} werden gelöscht.`, 'Entfernen', tun) : tun(); },
     stell: d => { if (d.k === 'stufen') S.stufen = Math.min(10, Math.max(2, S.stufen + +d.d)); else S.zeit = Math.min(180, Math.max(30, S.zeit + 15 * d.d)); zeigen(); app.querySelector(`[data-k="${d.k}"][data-d="${d.d}"]`).focus(); },
@@ -312,7 +341,13 @@ Ist nichts lesbar, antworte mit [].`, { images: [bild], signal: a.signal, cache:
       document.getElementById(`b-${f[0].kat}-${f[0].s}`).focus();
     },
     los: () => { S.stapel = austeilen(S.gruppen, S.stufen); S.zug = 0; S.verlauf = []; zu('zug'); },
-    ziehen: () => zu('karte'),
+    schalter: d => { S[d.k] = !S[d.k]; zeigen(); app.querySelector(`.schalter[data-k="${d.k}"]`).focus(); },
+    ziehen: () => {
+      if (!S.risiko) return zu('karte');
+      const w = offeneWerte(S.stapel[dran()], runde()); S.wert = w.length === 1 ? w[0] : 0; zu('wert');
+    },
+    wert: d => { S.wert = +d.v; zeigen(); app.querySelector(`[data-a=wert][data-v="${d.v}"]`).focus(); },
+    aufdecken: () => { if (wertWaehlen(S.stapel[dran()], runde(), S.wert)) { S.wert = 0; zu('karte'); } },
     starten: () => { S.rest = S.zeit * 1000; S.striche = []; farbe = 0; uhrStart(); zu('spiel'); },
     pause: () => { if (takt) { strichEnde(); uhrStopp(); } else uhrStart(); uhrZeigen(); sichern(); },
     farbe: d => { farbe = +d.i; document.querySelectorAll('.farbe').forEach((b, i) => b.setAttribute('aria-pressed', i === farbe)); },
@@ -320,12 +355,20 @@ Ist nichts lesbar, antworte mit [].`, { images: [bild], signal: a.signal, cache:
     zurueck: () => { S.striche.pop(); malen(); sichern(); },
     leeren: () => { S.striche = []; malen(); sichern(); },
     wertung: d => {
-      uhrStopp(); strich = null; S.striche = [];
-      const ok = d.v === '1'; S.verlauf.push({ ...karte(), gruppe: dran(), ok }); S.zug++;
-      if (ok) { piep(660, .15); setTimeout(() => piep(990, .3), 130); }
-      zu(S.zug >= zuege() ? 'ende' : 'zug');
+      strichEnde(); uhrStopp();
+      const ok = d.v === '1';
+      if (!ok && klauAn()) return zu('klau');
+      abschliessen(ok, null);
     },
-    korrigieren: () => { const v = S.verlauf.at(-1); v.ok = !v.ok; zeigen(); },
+    klau: d => abschliessen(false, d.v === '' ? null : +d.v),
+    korrigieren: () => {
+      const v = S.verlauf.at(-1), name = g => esc(S.gruppen[g].name);
+      const wahl = [[true, null, `Erraten von ${name(v.gruppe)}`], ...(klauAn() ? klauer(G(), v.gruppe, v.von).map(g => [false, g, `Geklaut von ${name(g)}`]) : []), [false, null, 'Nicht erraten']];
+      dlg.innerHTML = `<div><h2 id="dlg-t">Wie ging die Karte aus?</h2>${wahl.map(([ok, k, t], i) => `<button class="${v.ok === ok && (v.klau ?? null) === k ? 'haupt' : 'neben'}" data-w="${i}">${t}</button>`).join('')}<button class="link" id="dlg-nein">Abbrechen</button></div>`;
+      dlg.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { [v.ok, v.klau] = wahl[b.dataset.w]; dlg.close(); zeigen(); });
+      dlg.querySelector('#dlg-nein').onclick = () => dlg.close();
+      if (!dlg.open) dlg.showModal();
+    },
     revanche: () => { S.gruppen.forEach(g => g.begriffe = leer()); Object.assign(S, { stapel: null, zug: 0, verlauf: [] }); zu('pool'); },
     neustart: () => { S = { ...neu(), ton: S.ton }; zu('start'); } };
 

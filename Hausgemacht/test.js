@@ -33,6 +33,21 @@ test('Fotobegriffe einsortieren', () => {
   assert.equal(g.begriffe.beschreiben[0], 'x');
   assert.deepEqual(L.einsortieren(g, 3, 'kaputt').neu, []);
 });
+test('Klauen', () => {
+  assert.deepEqual(L.klauer(4, 0, 2), [1, 3]);
+  assert.deepEqual(L.klauer(2, 0, 1), []);
+  assert.deepEqual(L.punktestand(3, [{ gruppe: 0, punkte: 5, ok: false, klau: 1 }, { gruppe: 1, punkte: 1, ok: false, klau: 0 }, { gruppe: 2, punkte: 4, ok: true }]), [1, 3, 4]);
+});
+test('Risiko: jede Karte kommt trotz Wahl genau einmal', () => {
+  const k = L.austeilen(gruppen(3, 5), 5)[0], vorher = [...k], folge = k.map(x => x.kat);
+  for (let r = 0; r < k.length; r++) {
+    const w = L.offeneWerte(k, r), p = w[Math.floor(Math.random() * w.length)];
+    assert.ok(L.wertWaehlen(k, r, p)); assert.equal(k[r].punkte, p);
+  }
+  assert.deepEqual(k.map(x => x.kat), folge);
+  assert.deepEqual(new Set(k), new Set(vorher));
+  assert.equal(L.wertWaehlen(k, 14, 99), false);
+});
 test('Punktestand und Gleichstand', () => {
   const p = L.punktestand(3, [{ gruppe: 0, punkte: 4, ok: true }, { gruppe: 1, punkte: 5, ok: false }, { gruppe: 2, punkte: 4, ok: true }]);
   assert.deepEqual(p, [4, 0, 4]);

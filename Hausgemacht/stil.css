@@ -81,6 +81,16 @@ svg{display:block}
 .stand i{grid-column:1/-1;height:10px;border-radius:5px;background:var(--linie);overflow:hidden}
 .stand i::before{content:"";display:block;height:100%;width:var(--w);background:var(--t);border-radius:5px}
 
+.schalter{flex:none;width:64px;min-height:44px;padding:6px 0}
+.schalter i{display:block;height:32px;border-radius:16px;border:2px solid var(--ink);padding:3px}
+.schalter i::before{content:"";display:block;width:22px;height:22px;border-radius:50%;background:var(--ink);transition:transform .15s}
+.schalter[aria-checked=true] i{background:var(--beschreiben)}.schalter[aria-checked=true] i::before{background:#fff;transform:translateX(32px)}
+.werte{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:12px;margin-block:auto}
+.werte button{background:#fffdf6;color:#2b1708;border-radius:8px;min-height:96px;font:800 44px/1 var(--titel);box-shadow:0 6px 0 #0003}
+.werte button[aria-pressed=true]{background:#ffc629;outline:4px solid #fff;outline-offset:2px}
+.werte button:disabled{text-decoration:line-through;box-shadow:none}
+.klau .flaeche{min-height:240px}.klau canvas{cursor:default}
+
 /* Karte */
 .katkopf{display:flex;align-items:center;gap:14px}.katkopf svg{width:64px;flex:none}
 .karte{margin-block:auto;background:#fffdf6;color:#2b1708;border-radius:8px;padding:28px 20px;text-align:center;display:grid;gap:16px;box-shadow:0 8px 0 #0003;transform:rotate(-1.2deg)}

@@ -40,9 +40,26 @@
     return f;
   }
 
+  // Klauen: halbe Punkte, aufgerundet. Weder die spielende noch die schreibende Gruppe darf klauen.
+  const halbe = punkte => Math.ceil(punkte / 2);
+  const klauer = (anzahl, dran, von) => [...Array(anzahl).keys()].filter(g => g !== dran && g !== von);
+
+  // Risiko: noch offene Punktwerte in der Kategorie der nächsten Karte.
+  const offeneWerte = (karten, runde) => karten.slice(runde).filter(k => k.kat === karten[runde].kat).map(k => k.punkte).sort((a, b) => a - b);
+  // Zieht die gewählte Karte vor. Getauscht wird nur innerhalb der Kategorie, die Reihenfolge der Kategorien bleibt.
+  function wertWaehlen(karten, runde, punkte) {
+    const i = karten.findIndex((k, n) => n >= runde && k.kat === karten[runde].kat && k.punkte === punkte);
+    if (i < 0) return false;
+    [karten[runde], karten[i]] = [karten[i], karten[runde]];
+    return true;
+  }
+
   const punktestand = (anzahl, verlauf) => {
     const p = Array(anzahl).fill(0);
-    for (const v of verlauf) if (v.ok) p[v.gruppe] += v.punkte;
+    for (const v of verlauf) {
+      if (v.ok) p[v.gruppe] += v.punkte;
+      else if (v.klau != null) p[v.klau] += halbe(v.punkte);
+    }
     return p;
   };
 
@@ -74,7 +91,7 @@
 
   const namen = text => (text || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
 
-  const Logik = { KATEGORIEN, mischen, fremdeZuordnung, austeilen, fehlende, punktestand, rangliste, namen, einsortieren };
+  const Logik = { KATEGORIEN, mischen, fremdeZuordnung, austeilen, fehlende, punktestand, rangliste, namen, einsortieren, halbe, klauer, offeneWerte, wertWaehlen };
   globalThis.Logik = Logik;
   if (typeof module !== 'undefined') module.exports = Logik;
 }

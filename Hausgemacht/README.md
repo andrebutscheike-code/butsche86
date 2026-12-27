@@ -9,6 +9,11 @@ Partyspiel für 2 bis 6 Gruppen, angelehnt an Activity: Die Gruppen schreiben di
 3. Reihum zieht jede Gruppe eine zufällige Karte, nie eine eigene. Gezeichnet wird auf dem Bildschirm oder auf Papier.
 4. Rechtzeitig erraten bringt die Punkte der Karte.
 
+Zwei Regeln lassen sich beim Anlegen abschalten:
+
+- **Klauen** (ab 3 Gruppen): Wird ein Begriff nicht erraten, dürfen andere Gruppen je einmal raten und bekommen die halben Punkte, aufgerundet. Die Gruppe, die ihn geschrieben hat, setzt aus.
+- **Risiko:** Die Kategorie ist Zufall, den Punktwert wählt die Gruppe aus ihren noch offenen Karten.
+
 Jede Gruppe spielt in jeder Kategorie jeden Punktwert genau einmal. Zufällig sind Reihenfolge und Herkunft der Karten.
 
 ## Begriffe vom Papier, Zeichnen mit dem Stift
